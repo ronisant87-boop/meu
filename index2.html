@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html>
+<head>
+	<meta http-equiv="content-type" content="text/html; charset=utf-8"/>
+	<title></title>
+	<meta name="generator" content="LibreOffice 25.2.7.2 (Linux)"/>
+	<meta name="created" content="00:00:00"/>
+	<meta name="changed" content="00:00:00"/>
+	<style type="text/css">
+		@page { size: 8.5in 11in; margin: 0.79in }
+		p { margin-bottom: 0.1in; line-height: 115%; background: transparent }
+		pre { background: transparent }
+		pre.western { font-family: "Liberation Mono", monospace; font-size: 10pt }
+		pre.cjk { font-family: "Noto Sans Mono CJK SC", monospace; font-size: 10pt }
+		pre.ctl { font-family: "Liberation Mono", monospace; font-size: 10pt }
+	</style>
+</head>
+<body lang="en-US" link="#000080" vlink="#800000" dir="ltr"><pre class="western">import React, { useState, useMemo, useRef, useEffect } from 'react';
+import { 
+  BookOpen, Search, Grid, RotateCw, Check, X, Trophy, 
+  ArrowLeft, HelpCircle, Plus, Upload, FileText, Trash2, 
+  Save, Wand2, File, Sparkles, Hand
+} from 'lucide-react';
+
+// --- DADOS INICIAIS ---
+const INITIAL_DECKS = [
+  {
+    id: &quot;biologia_celular&quot;,
+    titulo: &quot;Biologia Celular&quot;,
+    cartas: [
+      { termo: &quot;MITOCONDRIA&quot;, definicao: &quot;Responsável pela respiração celular e energia.&quot;, dica: &quot;Começa com M, usina de força.&quot; },
+      { termo: &quot;RIBOSSOMO&quot;, definicao: &quot;Realiza a síntese de proteínas.&quot;, dica: &quot;Pequenas estruturas granulares.&quot; },
+      { termo: &quot;LISOSSOMO&quot;, definicao: &quot;Responsável pela digestão celular.&quot;, dica: &quot;Limpeza da célula.&quot; },
+      { termo: &quot;NUCLEO&quot;, definicao: &quot;Contém o material genético (DNA).&quot;, dica: &quot;Centro de comando.&quot; },
+      { termo: &quot;CITOPLASMA&quot;, definicao: &quot;Material gelatinoso onde as organelas flutuam.&quot;, dica: &quot;Preenche a célula.&quot; },
+      { termo: &quot;MEMBRANA&quot;, definicao: &quot;Pelicula que envolve a célula.&quot;, dica: &quot;Porteiro da célula.&quot; },
+      { termo: &quot;CLOROPLASTO&quot;, definicao: &quot;Realiza a fotossíntese em vegetais.&quot;, dica: &quot;Verde.&quot; },
+      { termo: &quot;VACUOLO&quot;, definicao: &quot;Armazena substâncias e regula água.&quot;, dica: &quot;Grande bolsa.&quot; }
+    ]
+  }
+];
+
+// --- FLASHCARDS (Mantido, mas agora alimentado pelo gerador automático) ---
+const FlashcardMode = ({ deck, onExit }) =&gt; {
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [isFlipped, setIsFlipped] = useState(false);
+  const [score, setScore] = useState(0);
+  const [completed, setCompleted] = useState(false);
+
+  if (!deck.cartas || deck.cartas.length === 0) {
+    return (
+      &lt;div className=&quot;flex flex-col items-center justify-center h-full p-6 text-center&quot;&gt;
+        &lt;p className=&quot;text-gray-500 mb-4&quot;&gt;Este deck está vazio.&lt;/p&gt;
+        &lt;button onClick={onExit} className=&quot;text-indigo-600 font-bold&quot;&gt;Voltar&lt;/button&gt;
+      &lt;/div&gt;
+    );
+  }
+
+  const currentCard = deck.cartas[currentIndex];
+
+  const handleNext = (known) =&gt; {
+    if (known) setScore(score + 1);
+    setIsFlipped(false);
+    if (currentIndex &lt; deck.cartas.length - 1) {
+      setTimeout(() =&gt; setCurrentIndex(currentIndex + 1), 300);
+    } else {
+      setCompleted(true);
+    }
+  };
+
+  if (completed) {
+    return (
+      &lt;div className=&quot;flex flex-col items-center justify-center h-full p-6 text-center animate-fade-in&quot;&gt;
+        &lt;Trophy size={64} className=&quot;text-yellow-500 mb-4&quot; /&gt;
+        &lt;h2 className=&quot;text-2xl font-bold text-gray-800 mb-2&quot;&gt;Sessão Concluída!&lt;/h2&gt;
+        &lt;p className=&quot;text-gray-600 mb-6&quot;&gt;Você dominou {score} de {deck.cartas.length} termos.&lt;/p&gt;
+        &lt;button onClick={onExit} className=&quot;bg-indigo-600 text-white px-6 py-2 rounded-full font-semibold hover:bg-indigo-700 transition&quot;&gt;Voltar ao Menu&lt;/button&gt;
+      &lt;/div&gt;
+    );
+  }
+
+  return (
+    &lt;div className=&quot;flex flex-col items-center h-full max-w-md mx-auto p-4&quot;&gt;
+      &lt;div className=&quot;w-full flex justify-between items-center mb-4&quot;&gt;
+        &lt;button onClick={onExit} className=&quot;text-gray-500 hover:text-gray-800&quot;&gt;&lt;ArrowLeft /&gt;&lt;/button&gt;
+        &lt;span className=&quot;text-sm font-medium text-gray-500&quot;&gt;Cartão {currentIndex + 1} / {deck.cartas.length}&lt;/span&gt;
+      &lt;/div&gt;
+
+      &lt;div className=&quot;w-full h-80 relative perspective cursor-pointer mb-8 group&quot; onClick={() =&gt; setIsFlipped(!isFlipped)}&gt;
+        &lt;div className={`relative w-full h-full transition-all duration-500 transform preserve-3d ${isFlipped ? 'rotate-y-180' : ''}`}&gt;
+          &lt;div className=&quot;absolute w-full h-full bg-white rounded-2xl shadow-xl border-b-4 border-indigo-200 flex flex-col items-center justify-center p-6 backface-hidden&quot;&gt;
+            &lt;h3 className=&quot;text-indigo-600 font-bold text-sm uppercase tracking-wider mb-4&quot;&gt;Definição&lt;/h3&gt;
+            &lt;p className=&quot;text-xl text-center text-gray-800 font-medium&quot;&gt;{currentCard.definicao}&lt;/p&gt;
+            &lt;p className=&quot;mt-8 text-xs text-gray-400 flex items-center gap-1&quot;&gt;&lt;RotateCw size={12}/&gt; Toque para virar&lt;/p&gt;
+          &lt;/div&gt;
+          &lt;div className=&quot;absolute w-full h-full bg-indigo-600 rounded-2xl shadow-xl flex flex-col items-center justify-center p-6 backface-hidden rotate-y-180&quot;&gt;
+            &lt;h3 className=&quot;text-indigo-200 font-bold text-sm uppercase tracking-wider mb-4&quot;&gt;Termo&lt;/h3&gt;
+            &lt;p className=&quot;text-3xl text-center text-white font-bold break-words w-full&quot;&gt;{currentCard.termo}&lt;/p&gt;
+            &lt;div className=&quot;mt-4 p-2 bg-indigo-700 rounded text-indigo-200 text-sm text-center&quot;&gt;💡 {currentCard.dica || &quot;Sem dica disponível&quot;}&lt;/div&gt;
+          &lt;/div&gt;
+        &lt;/div&gt;
+      &lt;/div&gt;
+
+      &lt;div className=&quot;flex gap-4 w-full&quot;&gt;
+        &lt;button onClick={() =&gt; handleNext(false)} className=&quot;flex-1 py-4 rounded-xl bg-red-100 text-red-600 font-bold hover:bg-red-200 transition flex items-center justify-center gap-2&quot;&gt;&lt;X size={20} /&gt; Errei&lt;/button&gt;
+        &lt;button onClick={() =&gt; handleNext(true)} className=&quot;flex-1 py-4 rounded-xl bg-green-100 text-green-600 font-bold hover:bg-green-200 transition flex items-center justify-center gap-2&quot;&gt;&lt;Check size={20} /&gt; Acertei&lt;/button&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+  );
+};
+
+// --- CAÇA-PALAVRAS (Atualizado: Drag Selection + Mínimo 7 palavras) ---
+const WordSearchMode = ({ deck, onExit }) =&gt; {
+  const GRID_SIZE = 12; // Aumentado para caber mais palavras
+  const MIN_WORDS = 7;
+  
+  // Geração do Grid
+  const { grid, wordsToFind } = useMemo(() =&gt; {
+    // Tenta gerar um grid válido até 5 vezes se não conseguir colocar palavras suficientes
+    let bestGrid = [];
+    let bestWordList = [];
+    let maxPlaced = -1;
+
+    for (let attempt = 0; attempt &lt; 10; attempt++) {
+        const newGrid = Array(GRID_SIZE).fill(null).map(() =&gt; Array(GRID_SIZE).fill(''));
+        const currentPlacedWords = [];
+        // Filtra palavras que cabem na grid
+        const possibleCards = deck.cartas.filter(c =&gt; c.termo.length &lt;= GRID_SIZE);
+        // Embaralha para variar
+        const shuffledCards = [...possibleCards].sort(() =&gt; 0.5 - Math.random());
+        
+        const directions = [[0, 1], [1, 0], [1, 1], [0, -1], [-1, 0]]; // Horiz, Vert, Diag, Invertido
+
+        shuffledCards.forEach(card =&gt; {
+            // Se já temos muitas palavras, podemos parar (opcional, mas aqui queremos encher)
+            let placed = false;
+            let tryCount = 0;
+            const word = card.termo.replace(/\s/g, '').toUpperCase();
+
+            while (!placed &amp;&amp; tryCount &lt; 50) {
+                const dir = directions[Math.floor(Math.random() * directions.length)];
+                const startRow = Math.floor(Math.random() * GRID_SIZE);
+                const startCol = Math.floor(Math.random() * GRID_SIZE);
+
+                let fits = true;
+                for (let i = 0; i &lt; word.length; i++) {
+                    const r = startRow + i * dir[0];
+                    const c = startCol + i * dir[1];
+                    if (r &lt; 0 || c &lt; 0 || r &gt;= GRID_SIZE || c &gt;= GRID_SIZE || (newGrid[r][c] !== '' &amp;&amp; newGrid[r][c] !== word[i])) {
+                        fits = false;
+                        break;
+                    }
+                }
+
+                if (fits) {
+                    for (let i = 0; i &lt; word.length; i++) {
+                        newGrid[startRow + i * dir[0]][startCol + i * dir[1]] = word[i];
+                    }
+                    currentPlacedWords.push(word);
+                    placed = true;
+                }
+                tryCount++;
+            }
+        });
+
+        // Verifica se é o melhor grid até agora
+        if (currentPlacedWords.length &gt; maxPlaced) {
+            maxPlaced = currentPlacedWords.length;
+            bestGrid = newGrid;
+            bestWordList = currentPlacedWords;
+        }
+
+        // Se conseguimos o mínimo desejado ou usamos todas as cartas disponíveis, paramos
+        if (currentPlacedWords.length &gt;= MIN_WORDS || currentPlacedWords.length === possibleCards.length) {
+            break;
+        }
+    }
+
+    // Preencher vazios
+    const alphabet = &quot;ABCDEFGHIJKLMNOPQRSTUVWXYZ&quot;;
+    for(let r=0; r&lt;GRID_SIZE; r++){
+      for(let c=0; c&lt;GRID_SIZE; c++){
+        if(bestGrid[r][c] === '') bestGrid[r][c] = alphabet[Math.floor(Math.random() * alphabet.length)];
+      }
+    }
+
+    return { grid: bestGrid, wordsToFind: bestWordList };
+  }, [deck]);
+
+  // Lógica de Interação (Drag)
+  const [isDragging, setIsDragging] = useState(false);
+  const [startCell, setStartCell] = useState(null); // {r, c}
+  const [currentCell, setCurrentCell] = useState(null); // {r, c}
+  const [foundWords, setFoundWords] = useState([]);
+  const gridRef = useRef(null);
+
+  // Calcula as células selecionadas com base no início e fim do arrasto
+  const getSelectedCells = () =&gt; {
+    if (!startCell || !currentCell) return [];
+    
+    const cells = [];
+    const dr = currentCell.r - startCell.r;
+    const dc = currentCell.c - startCell.c;
+    const steps = Math.max(Math.abs(dr), Math.abs(dc));
+    
+    // Verifica se é um movimento válido (horiz, vert ou diag perfeito)
+    if (steps === 0) return [`${startCell.r}-${startCell.c}`];
+    
+    // Normaliza direção para 0, 1 ou -1
+    const stepR = dr === 0 ? 0 : dr / Math.abs(dr);
+    const stepC = dc === 0 ? 0 : dc / Math.abs(dc);
+
+    // Só permite diagonal perfeita (|dr| == |dc|) ou linhas retas
+    if (Math.abs(dr) !== Math.abs(dc) &amp;&amp; dr !== 0 &amp;&amp; dc !== 0) return [`${startCell.r}-${startCell.c}`]; // Seleção inválida visualmente mantém no start
+
+    for (let i = 0; i &lt;= steps; i++) {
+        const r = startCell.r + i * (Math.abs(dr) === Math.abs(dc) || dr !== 0 ? (dr === 0 ? 0 : stepR) : 0);
+        const c = startCell.c + i * (Math.abs(dr) === Math.abs(dc) || dc !== 0 ? (dc === 0 ? 0 : stepC) : 0);
+        // Lógica acima simplificada: se diagonal, move os dois. Se reta, move um.
+        // Correção simples:
+        const rr = startCell.r + i * stepR;
+        const cc = startCell.c + i * stepC;
+        cells.push(`${rr}-${cc}`);
+    }
+    return cells;
+  };
+
+  const handleMouseDown = (r, c) =&gt; {
+    setIsDragging(true);
+    setStartCell({r, c});
+    setCurrentCell({r, c});
+  };
+
+  const handleMouseEnter = (r, c) =&gt; {
+    if (isDragging) {
+      setCurrentCell({r, c});
+    }
+  };
+
+  const handleMouseUp = () =&gt; {
+    if (!isDragging || !startCell || !currentCell) return;
+    setIsDragging(false);
+
+    // Verificar palavra
+    const selectedIds = getSelectedCells();
+    const selectedWord = selectedIds.map(id =&gt; {
+        const [r, c] = id.split('-').map(Number);
+        return grid[r][c];
+    }).join('');
+
+    // Verifica normal e reverso
+    const reversed = selectedWord.split('').reverse().join('');
+    
+    if (wordsToFind.includes(selectedWord) &amp;&amp; !foundWords.includes(selectedWord)) {
+        setFoundWords([...foundWords, selectedWord]);
+    } else if (wordsToFind.includes(reversed) &amp;&amp; !foundWords.includes(reversed)) {
+        setFoundWords([...foundWords, reversed]);
+    }
+
+    setStartCell(null);
+    setCurrentCell(null);
+  };
+
+  // Efeito global para soltar o mouse fora do grid
+  useEffect(() =&gt; {
+    const handleGlobalUp = () =&gt; { if(isDragging) handleMouseUp(); };
+    window.addEventListener('mouseup', handleGlobalUp);
+    window.addEventListener('touchend', handleGlobalUp);
+    return () =&gt; {
+        window.removeEventListener('mouseup', handleGlobalUp);
+        window.removeEventListener('touchend', handleGlobalUp);
+    };
+  });
+
+  const selectedIds = isDragging ? getSelectedCells() : [];
+
+  return (
+    &lt;div className=&quot;flex flex-col h-full max-w-lg mx-auto p-4 select-none&quot;&gt;
+      &lt;div className=&quot;flex justify-between items-center mb-4&quot;&gt;
+        &lt;button onClick={onExit} className=&quot;text-gray-500&quot;&gt;&lt;ArrowLeft /&gt;&lt;/button&gt;
+        &lt;span className=&quot;font-bold text-indigo-800&quot;&gt;Faltam: {wordsToFind.length - foundWords.length}&lt;/span&gt;
+      &lt;/div&gt;
+
+      &lt;div 
+        className=&quot;bg-white p-2 rounded-xl shadow-lg mb-4 touch-none mx-auto&quot;
+        onMouseLeave={() =&gt; { if(isDragging) handleMouseUp(); }}
+      &gt;
+        &lt;div 
+          className=&quot;grid gap-0.5&quot; 
+          style={{ gridTemplateColumns: `repeat(${GRID_SIZE}, 1fr)` }}
+        &gt;
+          {grid.map((row, r) =&gt; (
+            row.map((letter, c) =&gt; {
+              const id = `${r}-${c}`;
+              const isSelected = selectedIds.includes(id);
+              // Verifica se esta célula faz parte de alguma palavra já encontrada (lógica visual complexa omitida, focando no highlight da seleção)
+              // Para MVP: não destacamos as células já encontradas no grid permanentemente para não poluir, apenas risca na lista
+              
+              return (
+                &lt;div 
+                  key={id}
+                  onMouseDown={() =&gt; handleMouseDown(r, c)}
+                  onMouseEnter={() =&gt; handleMouseEnter(r, c)}
+                  // Suporte a touch básico
+                  onTouchStart={(e) =&gt; { e.preventDefault(); handleMouseDown(r, c); }}
+                  onTouchMove={(e) =&gt; {
+                    e.preventDefault();
+                    // Lógica complexa para touch move requer coordenadas da tela
+                    const touch = e.touches[0];
+                    const element = document.elementFromPoint(touch.clientX, touch.clientY);
+                    if (element &amp;&amp; element.dataset.coord) {
+                        const [tr, tc] = element.dataset.coord.split('-').map(Number);
+                        handleMouseEnter(tr, tc);
+                    }
+                  }}
+                  data-coord={`${r}-${c}`}
+                  className={`
+                    w-7 h-7 sm:w-9 sm:h-9 flex items-center justify-center font-bold text-sm sm:text-lg rounded-sm cursor-pointer transition-colors
+                    ${isSelected ? 'bg-indigo-500 text-white' : 'bg-gray-50 text-gray-700'}
+                  `}
+                &gt;
+                  {letter}
+                &lt;/div&gt;
+              );
+            })
+          ))}
+        &lt;/div&gt;
+      &lt;/div&gt;
+
+      &lt;div className=&quot;flex flex-wrap gap-2 justify-center&quot;&gt;
+        {wordsToFind.map(w =&gt; {
+          const isFound = foundWords.includes(w);
+          return (
+            &lt;span key={w} className={`px-2 py-1 rounded-full text-xs font-bold border transition-all ${isFound ? 'bg-green-500 text-white border-green-500 scale-95 opacity-50' : 'bg-white text-gray-600 border-gray-200'}`}&gt;
+              {w}
+            &lt;/span&gt;
+          );
+        })}
+      &lt;/div&gt;
+      
+      &lt;p className=&quot;text-center text-xs text-gray-400 mt-4 flex items-center justify-center gap-1&quot;&gt;
+        &lt;Hand size={12} /&gt; Arraste para selecionar as palavras
+      &lt;/p&gt;
+    &lt;/div&gt;
+  );
+};
+
+// --- CRUZADINHA (Mantida intacta) ---
+const CrosswordMode = ({ deck, onExit }) =&gt; {
+  const [inputs, setInputs] = useState({});
+  const [showHelp, setShowHelp] = useState(null);
+
+  return (
+    &lt;div className=&quot;flex flex-col h-full max-w-md mx-auto p-4 overflow-y-auto pb-20&quot;&gt;
+      &lt;div className=&quot;flex justify-between items-center mb-6&quot;&gt;
+        &lt;button onClick={onExit} className=&quot;text-gray-500&quot;&gt;&lt;ArrowLeft /&gt;&lt;/button&gt;
+        &lt;h2 className=&quot;font-bold text-indigo-800&quot;&gt;Preencha os Termos&lt;/h2&gt;
+      &lt;/div&gt;
+
+      &lt;div className=&quot;space-y-6&quot;&gt;
+        {deck.cartas.map((card, idx) =&gt; {
+          const word = card.termo.toUpperCase();
+          const isCorrect = inputs[idx] === word;
+          
+          return (
+            &lt;div key={idx} className=&quot;bg-white p-4 rounded-xl shadow-sm border border-gray-100&quot;&gt;
+              &lt;div className=&quot;flex justify-between items-start mb-2&quot;&gt;
+                &lt;span className=&quot;text-xs font-bold text-indigo-500 bg-indigo-50 px-2 py-1 rounded&quot;&gt;#{idx + 1}&lt;/span&gt;
+                &lt;button onClick={() =&gt; setShowHelp(showHelp === idx ? null : idx)} className=&quot;text-gray-400 hover:text-yellow-500&quot;&gt;&lt;HelpCircle size={18} /&gt;&lt;/button&gt;
+              &lt;/div&gt;
+              &lt;p className=&quot;text-sm text-gray-700 mb-3 font-medium&quot;&gt;{card.definicao}&lt;/p&gt;
+              {showHelp === idx &amp;&amp; ( &lt;div className=&quot;mb-3 text-xs text-yellow-600 bg-yellow-50 p-2 rounded animate-pulse&quot;&gt;Dica: {card.dica || &quot;...&quot;}&lt;/div&gt; )}
+
+              &lt;div className=&quot;flex gap-1 overflow-x-auto pb-2&quot;&gt;
+                {word.split('').map((char, charIdx) =&gt; (
+                    &lt;div key={charIdx} className={`w-8 h-8 flex-shrink-0 flex items-center justify-center border-2 rounded font-bold ${isCorrect ? 'bg-green-100 border-green-400 text-green-700' : 'bg-gray-50 border-gray-200 text-transparent'}`}&gt;
+                      {isCorrect ? char : ''}
+                    &lt;/div&gt;
+                ))}
+              &lt;/div&gt;
+              {!isCorrect &amp;&amp; (
+                &lt;div className=&quot;flex gap-2 mt-2&quot;&gt;
+                  &lt;input type=&quot;text&quot; placeholder=&quot;Digite a resposta...&quot; className=&quot;flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm uppercase outline-none focus:border-indigo-500&quot;
+                    onChange={(e) =&gt; { if(e.target.value.toUpperCase() === word) { setInputs({...inputs, [idx]: word}); }}}
+                  /&gt;
+                &lt;/div&gt;
+              )}
+            &lt;/div&gt;
+          );
+        })}
+      &lt;/div&gt;
+    &lt;/div&gt;
+  );
+};
+
+// --- CRIADOR (Atualizado com IA Magic) ---
+const CreatorMode = ({ onSave, onCancel }) =&gt; {
+  const [step, setStep] = useState(1);
+  const [title, setTitle] = useState('');
+  const [method, setMethod] = useState('magic'); // magic, manual, text, pdf
+  const [rawText, setRawText] = useState('');
+  const [magicTopic, setMagicTopic] = useState('');
+  const [cards, setCards] = useState([]);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const fileInputRef = useRef(null);
+
+  // GERAÇÃO AUTOMÁTICA (SIMULADA)
+  const generateFromTopic = () =&gt; {
+    setIsProcessing(true);
+    setTimeout(() =&gt; {
+        // Simulação de resposta de IA baseada no tópico
+        const topicLower = magicTopic.toLowerCase();
+        let generatedCards = [];
+        
+        if (topicLower.includes('inglês') || topicLower.includes('english')) {
+            generatedCards = [
+                { termo: &quot;APPLE&quot;, definicao: &quot;A red or green fruit.&quot;, dica: &quot;Fruit&quot; },
+                { termo: &quot;HOUSE&quot;, definicao: &quot;Place where people live.&quot;, dica: &quot;Building&quot; },
+                { termo: &quot;DOG&quot;, definicao: &quot;Man's best friend.&quot;, dica: &quot;Animal&quot; },
+                { termo: &quot;WATER&quot;, definicao: &quot;Essential liquid for life.&quot;, dica: &quot;H2O&quot; },
+                { termo: &quot;BOOK&quot;, definicao: &quot;Pages with text to read.&quot;, dica: &quot;Reading&quot; },
+                { termo: &quot;SCHOOL&quot;, definicao: &quot;Place to learn.&quot;, dica: &quot;Education&quot; },
+                { termo: &quot;CAR&quot;, definicao: &quot;Vehicle with 4 wheels.&quot;, dica: &quot;Transport&quot; }
+            ];
+        } else if (topicLower.includes('história') || topicLower.includes('brasil')) {
+            generatedCards = [
+                { termo: &quot;PEDRO I&quot;, definicao: &quot;Primeiro imperador do Brasil.&quot;, dica: &quot;Independência&quot; },
+                { termo: &quot;CABRAL&quot;, definicao: &quot;Navegador português que chegou em 1500.&quot;, dica: &quot;Descobrimento&quot; },
+                { termo: &quot;ESCRAVIDAO&quot;, definicao: &quot;Trabalho forçado abolido em 1888.&quot;, dica: &quot;Lei Áurea&quot; },
+                { termo: &quot;VARGAS&quot;, definicao: &quot;Presidente conhecido como pai dos pobres.&quot;, dica: &quot;Era Vargas&quot; },
+                { termo: &quot;DITADURA&quot;, definicao: &quot;Regime militar de 1964.&quot;, dica: &quot;Regime&quot; },
+                { termo: &quot;COLONIA&quot;, definicao: &quot;Período em que o Brasil pertencia a Portugal.&quot;, dica: &quot;Pré-independência&quot; },
+                { termo: &quot;OURO&quot;, definicao: &quot;Minério explorado em Minas Gerais.&quot;, dica: &quot;Ciclo econômico&quot; }
+            ];
+        } else {
+            // Fallback genérico para qualquer outro tópico
+            generatedCards = [
+                { termo: &quot;CONCEITO 1&quot;, definicao: `Definição principal sobre ${magicTopic}.`, dica: &quot;Importante&quot; },
+                { termo: &quot;EXEMPLO A&quot;, definicao: `Um exemplo prático de ${magicTopic}.`, dica: &quot;Prática&quot; },
+                { termo: &quot;TEORIA X&quot;, definicao: &quot;Teoria fundamental deste assunto.&quot;, dica: &quot;Teórico&quot; },
+                { termo: &quot;DADO 1&quot;, definicao: &quot;Estatística relevante.&quot;, dica: &quot;Número&quot; },
+                { termo: &quot;HISTORICO&quot;, definicao: &quot;Como este assunto evoluiu.&quot;, dica: &quot;Tempo&quot; },
+                { termo: &quot;APLICACAO&quot;, definicao: &quot;Onde isso é usado hoje.&quot;, dica: &quot;Uso&quot; },
+                { termo: &quot;FUTURO&quot;, definicao: &quot;Tendências para ${magicTopic}.&quot;, dica: &quot;Amanhã&quot; }
+            ];
+        }
+        
+        setTitle(magicTopic.charAt(0).toUpperCase() + magicTopic.slice(1));
+        setCards(generatedCards);
+        setStep(2);
+        setIsProcessing(false);
+    }, 1500);
+  };
+
+  const processText = () =&gt; {
+    setIsProcessing(true);
+    setTimeout(() =&gt; {
+      const lines = rawText.split('\n').filter(line =&gt; line.trim() !== '');
+      const newCards = [];
+      lines.forEach(line =&gt; {
+        let parts = line.split(/[:|-]/);
+        if (parts.length &lt; 2) parts = [line, &quot;Definição pendente...&quot;];
+        if (parts[0].trim().length &gt; 0) {
+          newCards.push({
+            termo: parts[0].trim().toUpperCase().substring(0, 15),
+            definicao: parts.slice(1).join(' ').trim(),
+            dica: `Começa com ${parts[0].trim().charAt(0)}`
+          });
+        }
+      });
+      setCards(newCards);
+      setStep(2);
+      setIsProcessing(false);
+    }, 1000);
+  };
+
+  const handleFinalSave = () =&gt; {
+    if (!title) { alert(&quot;Dê um título para sua matéria!&quot;); return; }
+    onSave({ id: Date.now().toString(), titulo: title, cartas: cards });
+  };
+
+  const updateCard = (index, field, value) =&gt; {
+    const newCards = [...cards];
+    newCards[index][field] = value;
+    setCards(newCards);
+  };
+
+  if (step === 1) {
+    return (
+      &lt;div className=&quot;flex flex-col h-full max-w-lg mx-auto p-6&quot;&gt;
+        &lt;div className=&quot;flex justify-between items-center mb-8&quot;&gt;
+            &lt;button onClick={onCancel} className=&quot;text-gray-500&quot;&gt;&lt;ArrowLeft /&gt;&lt;/button&gt;
+            &lt;h2 className=&quot;text-xl font-bold text-gray-800&quot;&gt;Criar Material&lt;/h2&gt;
+            &lt;div className=&quot;w-6&quot;&gt;&lt;/div&gt;
+        &lt;/div&gt;
+
+        &lt;div className=&quot;space-y-6&quot;&gt;
+            &lt;div className=&quot;grid grid-cols-4 gap-2&quot;&gt;
+                &lt;button onClick={() =&gt; setMethod('magic')} className={`p-2 rounded-xl border flex flex-col items-center gap-1 ${method === 'magic' ? 'bg-indigo-50 border-indigo-500 text-indigo-700' : 'bg-white border-gray-200 text-gray-500'}`}&gt;
+                    &lt;Sparkles size={20} /&gt; &lt;span className=&quot;text-[10px] font-bold&quot;&gt;Mágica IA&lt;/span&gt;
+                &lt;/button&gt;
+                &lt;button onClick={() =&gt; setMethod('manual')} className={`p-2 rounded-xl border flex flex-col items-center gap-1 ${method === 'manual' ? 'bg-indigo-50 border-indigo-500 text-indigo-700' : 'bg-white border-gray-200 text-gray-500'}`}&gt;
+                    &lt;Plus size={20} /&gt; &lt;span className=&quot;text-[10px] font-bold&quot;&gt;Manual&lt;/span&gt;
+                &lt;/button&gt;
+                &lt;button onClick={() =&gt; setMethod('text')} className={`p-2 rounded-xl border flex flex-col items-center gap-1 ${method === 'text' ? 'bg-indigo-50 border-indigo-500 text-indigo-700' : 'bg-white border-gray-200 text-gray-500'}`}&gt;
+                    &lt;FileText size={20} /&gt; &lt;span className=&quot;text-[10px] font-bold&quot;&gt;Texto&lt;/span&gt;
+                &lt;/button&gt;
+                &lt;button onClick={() =&gt; setMethod('pdf')} className={`p-2 rounded-xl border flex flex-col items-center gap-1 ${method === 'pdf' ? 'bg-indigo-50 border-indigo-500 text-indigo-700' : 'bg-white border-gray-200 text-gray-500'}`}&gt;
+                    &lt;Upload size={20} /&gt; &lt;span className=&quot;text-[10px] font-bold&quot;&gt;PDF&lt;/span&gt;
+                &lt;/button&gt;
+            &lt;/div&gt;
+
+            {/* MAGIC IA MODE */}
+            {method === 'magic' &amp;&amp; (
+                &lt;div className=&quot;animate-fade-in bg-gradient-to-br from-indigo-500 to-purple-600 p-6 rounded-2xl text-white shadow-lg&quot;&gt;
+                    &lt;Sparkles className=&quot;mb-4 text-yellow-300&quot; size={32} /&gt;
+                    &lt;h3 className=&quot;text-lg font-bold mb-2&quot;&gt;O app cria para você!&lt;/h3&gt;
+                    &lt;p className=&quot;text-indigo-100 text-sm mb-4&quot;&gt;Digite um tema e nossa &quot;IA&quot; vai gerar flashcards, caça-palavras e cruzadinhas automaticamente.&lt;/p&gt;
+                    
+                    &lt;input 
+                        className=&quot;w-full p-3 rounded-lg text-gray-800 font-bold outline-none mb-4&quot;
+                        placeholder=&quot;Ex: Sistema Solar, Verbos em Inglês...&quot;
+                        value={magicTopic}
+                        onChange={(e) =&gt; setMagicTopic(e.target.value)}
+                    /&gt;
+                    &lt;button 
+                        onClick={generateFromTopic}
+                        disabled={!magicTopic || isProcessing}
+                        className=&quot;w-full bg-yellow-400 text-yellow-900 font-bold py-3 rounded-lg hover:bg-yellow-300 transition flex justify-center items-center gap-2&quot;
+                    &gt;
+                        {isProcessing ? &lt;RotateCw className=&quot;animate-spin&quot; /&gt; : &lt;Wand2 /&gt;}
+                        {isProcessing ? 'Criando Mágica...' : 'Gerar Material'}
+                    &lt;/button&gt;
+                &lt;/div&gt;
+            )}
+
+            {method === 'manual' &amp;&amp; (
+                &lt;div className=&quot;animate-fade-in&quot;&gt;
+                    &lt;label className=&quot;block text-sm font-medium text-gray-700 mb-1&quot;&gt;Nome da Matéria&lt;/label&gt;
+                    &lt;input className=&quot;w-full border border-gray-300 rounded-lg p-3 mb-4 outline-none&quot; placeholder=&quot;Ex: Matemática&quot; value={title} onChange={(e) =&gt; setTitle(e.target.value)} /&gt;
+                    &lt;button onClick={() =&gt; { setCards([{termo:'', definicao:'', dica:''}]); setStep(2); }} className=&quot;w-full bg-indigo-600 text-white py-3 rounded-xl font-bold&quot;&gt;Começar do Zero&lt;/button&gt;
+                &lt;/div&gt;
+            )}
+
+            {method === 'text' &amp;&amp; (
+                &lt;div className=&quot;animate-fade-in&quot;&gt;
+                    &lt;textarea className=&quot;w-full h-40 border border-gray-300 rounded-lg p-3 text-sm outline-none&quot; placeholder=&quot;Cole seu resumo aqui...&quot; value={rawText} onChange={(e) =&gt; setRawText(e.target.value)} /&gt;
+                    &lt;button onClick={processText} disabled={isProcessing || !rawText} className=&quot;w-full bg-indigo-600 text-white py-3 rounded-xl font-bold mt-4 flex justify-center gap-2&quot;&gt;{isProcessing ? 'Processando...' : 'Gerar Cards'}&lt;/button&gt;
+                &lt;/div&gt;
+            )}
+
+             {method === 'pdf' &amp;&amp; (
+                &lt;div className=&quot;animate-fade-in border-2 border-dashed border-gray-300 rounded-xl p-8 flex flex-col items-center text-center bg-gray-50&quot;&gt;
+                    &lt;File className=&quot;text-gray-400 mb-4&quot; size={48} /&gt;
+                    &lt;p className=&quot;text-gray-600 font-medium mb-2&quot;&gt;Selecione um arquivo PDF&lt;/p&gt;
+                    &lt;input type=&quot;file&quot; ref={fileInputRef} className=&quot;hidden&quot; onChange={() =&gt; { setIsProcessing(true); setTimeout(() =&gt; { setCards([{termo:&quot;PDF TERM&quot;, definicao:&quot;Simulação&quot;, dica:&quot;Demo&quot;}]); setTitle(&quot;Do PDF&quot;); setStep(2); setIsProcessing(false); }, 1500); }} /&gt;
+                    &lt;button onClick={() =&gt; fileInputRef.current.click()} disabled={isProcessing} className=&quot;bg-white border border-gray-300 text-gray-700 px-6 py-2 rounded-lg font-bold hover:bg-gray-100&quot;&gt;{isProcessing ? 'Lendo...' : 'Escolher Arquivo'}&lt;/button&gt;
+                &lt;/div&gt;
+            )}
+        &lt;/div&gt;
+      &lt;/div&gt;
+    );
+  }
+
+  // EDITOR (Passo 2)
+  return (
+    &lt;div className=&quot;flex flex-col h-full bg-gray-50&quot;&gt;
+        &lt;div className=&quot;bg-white p-4 border-b flex justify-between items-center shadow-sm&quot;&gt;
+            &lt;button onClick={() =&gt; setStep(1)} className=&quot;text-gray-500&quot;&gt;&lt;ArrowLeft /&gt;&lt;/button&gt;
+            &lt;span className=&quot;font-bold text-gray-800&quot;&gt;Editando: {title || 'Novo Deck'}&lt;/span&gt;
+            &lt;button onClick={handleFinalSave} className=&quot;text-green-600 font-bold flex items-center gap-1&quot;&gt;&lt;Save size={18} /&gt; Salvar&lt;/button&gt;
+        &lt;/div&gt;
+
+        &lt;div className=&quot;flex-1 overflow-y-auto p-4 space-y-4&quot;&gt;
+            {cards.map((card, idx) =&gt; (
+                &lt;div key={idx} className=&quot;bg-white p-4 rounded-xl shadow-sm border border-gray-200 relative group&quot;&gt;
+                    &lt;button onClick={() =&gt; { const newC = cards.filter((_,i)=&gt;i!==idx); setCards(newC); }} className=&quot;absolute top-2 right-2 text-gray-300 hover:text-red-500&quot;&gt;&lt;Trash2 size={16} /&gt;&lt;/button&gt;
+                    &lt;div className=&quot;mb-3&quot;&gt;
+                        &lt;label className=&quot;text-xs font-bold text-indigo-500 uppercase&quot;&gt;Termo&lt;/label&gt;
+                        &lt;input value={card.termo} onChange={(e) =&gt; updateCard(idx, 'termo', e.target.value)} className=&quot;w-full border-b border-gray-200 py-1 font-bold text-gray-800 outline-none&quot; /&gt;
+                    &lt;/div&gt;
+                    &lt;div className=&quot;mb-3&quot;&gt;
+                        &lt;label className=&quot;text-xs font-bold text-gray-400 uppercase&quot;&gt;Definição&lt;/label&gt;
+                        &lt;textarea value={card.definicao} onChange={(e) =&gt; updateCard(idx, 'definicao', e.target.value)} className=&quot;w-full border-b border-gray-200 py-1 text-sm text-gray-600 resize-none outline-none&quot; rows={2} /&gt;
+                    &lt;/div&gt;
+                &lt;/div&gt;
+            ))}
+            &lt;button onClick={() =&gt; setCards([...cards, {termo:'', definicao:'', dica:''}])} className=&quot;w-full py-4 border-2 border-dashed border-gray-300 rounded-xl text-gray-400 font-bold flex items-center justify-center gap-2&quot;&gt;&lt;Plus size={20} /&gt; Adicionar Carta&lt;/button&gt;
+            &lt;div className=&quot;h-10&quot;&gt;&lt;/div&gt;
+        &lt;/div&gt;
+    &lt;/div&gt;
+  );
+};
+
+// --- MAIN APP ---
+export default function StudyApp() {
+  const [decks, setDecks] = useState(INITIAL_DECKS);
+  const [activeDeckId, setActiveDeckId] = useState(null);
+  const [mode, setMode] = useState('menu'); 
+
+  const activeDeck = decks.find(d =&gt; d.id === activeDeckId);
+
+  const handleSaveNewDeck = (newDeck) =&gt; {
+    setDecks([...decks, newDeck]);
+    setMode('menu');
+  };
+
+  if (mode === 'creator') return &lt;CreatorMode onSave={handleSaveNewDeck} onCancel={() =&gt; setMode('menu')} /&gt;;
+
+  if (activeDeck) {
+    return (
+      &lt;div className=&quot;min-h-screen bg-gray-50 font-sans&quot;&gt;
+        {mode === 'menu' &amp;&amp; (
+             &lt;div className=&quot;min-h-screen bg-gray-50 flex flex-col items-center justify-center p-6&quot;&gt;
+                &lt;div className=&quot;w-full max-w-md bg-white p-6 rounded-2xl shadow-xl border border-indigo-50 relative&quot;&gt;
+                    &lt;button onClick={() =&gt; setActiveDeckId(null)} className=&quot;absolute top-6 left-6 text-gray-400 hover:text-gray-600&quot;&gt;&lt;ArrowLeft /&gt;&lt;/button&gt;
+                    &lt;div className=&quot;text-center mb-8 mt-2&quot;&gt;
+                        &lt;h2 className=&quot;text-2xl font-bold text-gray-800&quot;&gt;{activeDeck.titulo}&lt;/h2&gt;
+                        &lt;p className=&quot;text-sm text-gray-500&quot;&gt;{activeDeck.cartas.length} termos&lt;/p&gt;
+                    &lt;/div&gt;
+                    &lt;div className=&quot;space-y-3&quot;&gt;
+                        &lt;button onClick={() =&gt; setMode('flashcards')} className=&quot;w-full flex items-center p-4 bg-blue-50 hover:bg-blue-100 rounded-xl transition group&quot;&gt;
+                            &lt;div className=&quot;bg-blue-500 p-3 rounded-lg text-white mr-4 shadow-sm group-hover:scale-110 transition-transform&quot;&gt;&lt;BookOpen size={24} /&gt;&lt;/div&gt;
+                            &lt;div className=&quot;text-left&quot;&gt;&lt;span className=&quot;block font-bold text-blue-900&quot;&gt;Flashcards&lt;/span&gt;&lt;/div&gt;
+                        &lt;/button&gt;
+                        &lt;button onClick={() =&gt; setMode('wordsearch')} className=&quot;w-full flex items-center p-4 bg-purple-50 hover:bg-purple-100 rounded-xl transition group&quot;&gt;
+                            &lt;div className=&quot;bg-purple-500 p-3 rounded-lg text-white mr-4 shadow-sm group-hover:scale-110 transition-transform&quot;&gt;&lt;Search size={24} /&gt;&lt;/div&gt;
+                            &lt;div className=&quot;text-left&quot;&gt;&lt;span className=&quot;block font-bold text-purple-900&quot;&gt;Caça-Palavras&lt;/span&gt;&lt;/div&gt;
+                        &lt;/button&gt;
+                        &lt;button onClick={() =&gt; setMode('crossword')} className=&quot;w-full flex items-center p-4 bg-teal-50 hover:bg-teal-100 rounded-xl transition group&quot;&gt;
+                            &lt;div className=&quot;bg-teal-500 p-3 rounded-lg text-white mr-4 shadow-sm group-hover:scale-110 transition-transform&quot;&gt;&lt;Grid size={24} /&gt;&lt;/div&gt;
+                            &lt;div className=&quot;text-left&quot;&gt;&lt;span className=&quot;block font-bold text-teal-900&quot;&gt;Cruzadinha&lt;/span&gt;&lt;/div&gt;
+                        &lt;/button&gt;
+                    &lt;/div&gt;
+                &lt;/div&gt;
+             &lt;/div&gt;
+        )}
+        {mode === 'flashcards' &amp;&amp; &lt;FlashcardMode deck={activeDeck} onExit={() =&gt; setMode('menu')} /&gt;}
+        {mode === 'wordsearch' &amp;&amp; &lt;WordSearchMode deck={activeDeck} onExit={() =&gt; setMode('menu')} /&gt;}
+        {mode === 'crossword' &amp;&amp; &lt;CrosswordMode deck={activeDeck} onExit={() =&gt; setMode('menu')} /&gt;}
+      &lt;/div&gt;
+    );
+  }
+
+  return (
+    &lt;div className=&quot;min-h-screen bg-gray-50 flex flex-col items-center p-6 font-sans&quot;&gt;
+      &lt;div className=&quot;w-full max-w-md space-y-6 mt-10&quot;&gt;
+        &lt;div className=&quot;text-center space-y-2 mb-8&quot;&gt;
+          &lt;h1 className=&quot;text-4xl font-extrabold text-indigo-900 tracking-tight&quot;&gt;StudyGenius&lt;/h1&gt;
+          &lt;p className=&quot;text-indigo-600 font-medium&quot;&gt;Seus materiais de estudo&lt;/p&gt;
+        &lt;/div&gt;
+        &lt;div className=&quot;grid gap-4&quot;&gt;
+          {decks.map(deck =&gt; (
+            &lt;div key={deck.id} onClick={() =&gt; { setActiveDeckId(deck.id); setMode('menu'); }} className=&quot;bg-white p-5 rounded-xl shadow-sm border border-gray-200 flex justify-between items-center cursor-pointer hover:shadow-md hover:border-indigo-200 transition group&quot;&gt;
+                &lt;div className=&quot;flex items-center gap-4&quot;&gt;
+                    &lt;div className=&quot;bg-indigo-100 text-indigo-600 p-3 rounded-lg font-bold&quot;&gt;{deck.titulo.charAt(0)}&lt;/div&gt;
+                    &lt;div&gt;&lt;h3 className=&quot;font-bold text-gray-800 group-hover:text-indigo-600 transition&quot;&gt;{deck.titulo}&lt;/h3&gt;&lt;p className=&quot;text-xs text-gray-500&quot;&gt;{deck.cartas.length} termos&lt;/p&gt;&lt;/div&gt;
+                &lt;/div&gt;
+                &lt;button onClick={(e) =&gt; { e.stopPropagation(); if(confirm(&quot;Excluir?&quot;)) setDecks(decks.filter(d=&gt;d.id!==deck.id)); }} className=&quot;text-gray-300 hover:text-red-500 p-2&quot;&gt;&lt;Trash2 size={18} /&gt;&lt;/button&gt;
+            &lt;/div&gt;
+          ))}
+          &lt;button onClick={() =&gt; setMode('creator')} className=&quot;w-full py-4 border-2 border-dashed border-indigo-300 bg-indigo-50 rounded-xl text-indigo-600 font-bold hover:bg-indigo-100 transition flex items-center justify-center gap-2&quot;&gt;&lt;Plus size={20} /&gt; Criar Nova Matéria&lt;/button&gt;
+        &lt;/div&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+  );
+}</pre>
+</body>
+</html>
